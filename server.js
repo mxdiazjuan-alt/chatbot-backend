@@ -1,25 +1,48 @@
 import express from 'express';
-import cors from 'cors';
 import { GoogleGenAI } from '@google/genai';
 
 const app = express();
 
+// Configura en Render la variable de entorno ALLOWED_ORIGINS, por ejemplo:
+// https://www.federacionglobal.com,https://federacionglobal.com
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+// Opcional: permitir abrir el HTML local (origin === 'null' o undefined) solo mientras pruebas
+const allowLocalFile = process.env.ALLOW_LOCAL_FILE === 'true';
+
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (!origin || origin === 'null') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-  } else {
+  const isLocalOrigin = !origin || origin === 'null';
+  const isAllowedOrigin = Boolean(origin && allowedOrigins.includes(origin));
+
+  if (isAllowedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else if (allowLocalFile && isLocalOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
   }
+
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
   if (req.method === 'OPTIONS') {
-    return res.sendStatus(204);
+    if (isAllowedOrigin || (allowLocalFile && isLocalOrigin)) {
+      return res.sendStatus(204);
+    }
+    return res.sendStatus(403);
   }
+
   next();
 });
 
 app.use(express.json());
+
+if (!process.env.GEMINI_API_KEY) {
+  console.warn('Advertencia: falta GEMINI_API_KEY en las variables de entorno.');
+}
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -38,7 +61,7 @@ const INSTRUCCION_DEL_SISTEMA = `
 
 app.post('/api/chat', async (req, res) => {
   try {
-    const userMessage = req.body?.message;
+    const userMessage = req.body?.message?.trim();
     if (!userMessage) {
       return res.status(400).json({ reply: 'Falta el mensaje.' });
     }
@@ -51,8 +74,12 @@ app.post('/api/chat', async (req, res) => {
 
     res.json({ reply: response.text });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ reply: 'Error al consultar la IA.' });
+    console.error('Error en /api/chat:', error);
+    res.status(500).json({
+      reply: 'Error al consultar la IA.',
+      // Quita `details` cuando ya esté estable en producción
+      details: error?.message || String(error),
+    });
   }
 });
 
