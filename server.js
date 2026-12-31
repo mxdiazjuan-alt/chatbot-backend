@@ -47,16 +47,16 @@ if (!process.env.GEMINI_API_KEY) {
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 const BASE_DE_CONOCIMIENTO = `
-  Somos [Nombre de tu organización].
+  Somos [la Federación Global de Profesiones AC].
   Eventos próximos: ...
   Cursos disponibles: ...
 `;
 
 const INSTRUCCION_DEL_SISTEMA = `
-  Eres el asistente virtual de [Nombre de tu organización].
+  Eres el asistente virtual de [la Federación Global de Profesiones AC].
   Responde de forma amable y breve basándote en:
   ${BASE_DE_CONOCIMIENTO}
-  Si el usuario quiere inscribirse o hablar con alguien, invítalo a WhatsApp: https://wa.me/5215500000000
+  Si el usuario quiere inscribirse o hablar con alguien, invítalo a WhatsApp: https://wa.me/5217221473150
 `;
 
 app.post('/api/chat', async (req, res) => {
@@ -77,8 +77,6 @@ app.post('/api/chat', async (req, res) => {
     console.error('Error en /api/chat:', error);
     res.status(500).json({
       reply: 'Error al consultar la IA.',
-      // Quita `details` cuando ya esté estable en producción
-      details: error?.message || String(error),
     });
   }
 });
